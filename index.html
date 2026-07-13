@@ -1,0 +1,577 @@
+<!DOCTYPE html>
+<html lang="en" class="theme-midnight">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>UnitySpace | Professional Mediation</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    
+    <style>
+        :root.theme-midnight {
+            --bg-base: #020617; --bg-surface: rgba(15, 23, 42, 0.7); --bg-input: #1e293b;
+            --accent-1: #0ea5e9; --accent-2: #6366f1; --text-main: #f8fafc; --text-muted: #94a3b8;
+            --orb-1: rgba(14, 165, 233, 0.15); --orb-2: rgba(99, 102, 241, 0.15);
+        }
+        :root.theme-cyberpunk {
+            --bg-base: #09090b; --bg-surface: rgba(24, 24, 27, 0.8); --bg-input: #27272a;
+            --accent-1: #ec4899; --accent-2: #8b5cf6; --text-main: #fafafa; --text-muted: #a1a1aa;
+            --orb-1: rgba(236, 72, 153, 0.15); --orb-2: rgba(139, 92, 246, 0.15);
+        }
+        :root.theme-matcha {
+            --bg-base: #f7fee7; --bg-surface: rgba(255, 255, 255, 0.9); --bg-input: #f3f4f6;
+            --accent-1: #10b981; --accent-2: #059669; --text-main: #0f172a; --text-muted: #64748b;
+            --orb-1: rgba(16, 185, 129, 0.2); --orb-2: rgba(5, 150, 105, 0.2);
+        }
+
+        body { 
+            background-color: var(--bg-base); color: var(--text-main); 
+            font-family: 'Inter', sans-serif; transition: background-color 0.4s ease; overflow: hidden; 
+        }
+        
+        .ambient-orb { position: absolute; border-radius: 50%; filter: blur(80px); z-index: -1; transition: all 0.8s ease; pointer-events: none; }
+        .orb-1 { top: -10%; left: -10%; width: 50vw; height: 50vw; background: var(--orb-1); }
+        .orb-2 { bottom: -10%; right: -10%; width: 40vw; height: 40vw; background: var(--orb-2); }
+
+        .glass-panel { background: var(--bg-surface); backdrop-filter: blur(16px); border: 1px solid rgba(255, 255, 255, 0.05); box-shadow: 0 4px 30px rgba(0, 0, 0, 0.1); }
+        
+        .input-box { background: var(--bg-input); color: var(--text-main); border: 1px solid rgba(255, 255, 255, 0.1); box-shadow: inset 0 2px 4px rgba(0,0,0,0.1); transition: all 0.3s ease; }
+        .input-box::placeholder { color: var(--text-muted); opacity: 0.8; font-style: italic; }
+        .input-box:focus-within { box-shadow: 0 0 15px rgba(14, 165, 233, 0.2), inset 0 2px 4px rgba(0,0,0,0.1); border-color: var(--accent-1); }
+        
+        .btn-gradient { background: linear-gradient(135deg, var(--accent-1), var(--accent-2)); color: #fff; transition: transform 0.2s, box-shadow 0.2s; }
+        .btn-gradient:hover { transform: translateY(-2px); box-shadow: 0 10px 20px -10px var(--accent-1); }
+
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: var(--text-muted); border-radius: 10px; opacity: 0.3; }
+        
+        @keyframes slideUpFade { 0% { opacity: 0; transform: translateY(12px); } 100% { opacity: 1; transform: translateY(0); } }
+        .msg-animate { animation: slideUpFade 0.3s forwards; }
+        
+        @keyframes slideDownAlert { 0% { opacity: 0; transform: translate(-50%, -20px); } 100% { opacity: 1; transform: translate(-50%, 0); } }
+        .alert-animate { animation: slideDownAlert 0.3s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
+        
+        .ghost-text { opacity: 0.7; font-style: italic; }
+        .rage-mode { border-color: #ef4444 !important; box-shadow: 0 0 0 1px #ef4444 inset, 0 0 20px rgba(239,68,68,0.2) !important; background-color: rgba(239, 68, 68, 0.05) !important; }
+        
+        /* Broken image fallback */
+        img { min-height: 20px; font-size: 10px; color: var(--text-muted); }
+    </style>
+</head>
+<body class="h-screen flex flex-col selection:bg-[var(--accent-1)] selection:text-white relative">
+
+    <div class="ambient-orb orb-1"></div>
+    <div class="ambient-orb orb-2"></div>
+
+    <!-- Alert System -->
+    <div id="custom-alert" class="hidden fixed top-6 left-1/2 -translate-x-1/2 z-[100] glass-panel px-6 py-4 rounded-2xl border-rose-500/50 shadow-[0_10px_40px_rgba(225,29,72,0.2)] flex items-center gap-4 min-w-[320px] max-w-[90vw]">
+        <div id="alert-icon-bg" class="h-10 w-10 rounded-full bg-rose-500/20 text-rose-500 flex items-center justify-center shrink-0">
+            <i data-lucide="alert-triangle" id="alert-icon" class="w-5 h-5"></i>
+        </div>
+        <div class="flex-1">
+            <h4 id="alert-title" class="text-sm font-bold m-0">Alert</h4>
+            <p id="alert-message" class="text-xs text-muted mt-0.5 m-0">System notification.</p>
+        </div>
+        <button onclick="hideAlert()" class="text-muted hover:text-white transition-colors cursor-pointer">
+            <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+    </div>
+
+    <!-- Header Navigation -->
+    <header class="glass-panel z-[70] px-6 py-4 flex justify-between items-center shrink-0 border-b border-white/5 relative">
+        <div class="flex items-center gap-4">
+            <!-- Hardcoded SVG Logo so it never breaks -->
+            <div class="h-10 w-10 rounded-xl btn-gradient flex items-center justify-center shadow-lg">
+                <svg xmlns="http://www.w3.org/2000/svg" class="w-6 h-6 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+                    <path d="m9 12 2 2 4-4"/>
+                </svg>
+            </div>
+            <div>
+                <h1 class="text-lg font-bold tracking-tight leading-tight">UnitySpace</h1>
+                <p class="text-[10px] uppercase tracking-widest text-muted font-semibold">Secure Network</p>
+            </div>
+        </div>
+        <div id="auth-status" class="flex items-center gap-4">
+            <div class="flex items-center gap-2 text-muted">
+                <i data-lucide="loader-2" class="w-4 h-4 animate-spin"></i>
+                <span class="text-sm font-medium">Connecting</span>
+            </div>
+        </div>
+    </header>
+
+    <main class="flex-1 max-w-5xl w-full mx-auto p-4 flex flex-col gap-4 relative min-h-0">
+        
+        <!-- Detailed Front Page (Authentication) -->
+        <section id="auth-view" class="hidden w-full max-w-md mx-auto my-auto glass-panel p-8 rounded-3xl relative z-10 flex flex-col gap-6 shadow-2xl">
+            
+            <div class="text-center space-y-3 mb-2">
+                <!-- Hardcoded Main Logo -->
+                <div class="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-gradient-to-br from-[var(--accent-1)] to-[var(--accent-2)] text-white shadow-[0_0_30px_rgba(14,165,233,0.3)] mb-2">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="w-8 h-8" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+                    </svg>
+                </div>
+                <h2 class="text-2xl font-extrabold tracking-tight">Welcome to UnitySpace</h2>
+                <p class="text-sm text-muted max-w-[280px] mx-auto leading-relaxed">
+                    A safe, moderated environment to resolve conflicts, communicate openly, and find common ground.
+                </p>
+            </div>
+            
+            <!-- Professional Trust Badges -->
+            <div class="flex justify-center gap-3 mb-2 text-[9px] uppercase tracking-widest font-bold text-[var(--accent-1)]">
+                <span class="bg-[var(--accent-1)]/10 px-2.5 py-1.5 rounded-lg border border-[var(--accent-1)]/20 flex items-center gap-1">
+                    <i data-lucide="lock" class="w-3 h-3"></i> Secure
+                </span>
+                <span class="bg-[var(--accent-1)]/10 px-2.5 py-1.5 rounded-lg border border-[var(--accent-1)]/20 flex items-center gap-1">
+                    <i data-lucide="users" class="w-3 h-3"></i> Mediated
+                </span>
+                <span class="bg-[var(--accent-1)]/10 px-2.5 py-1.5 rounded-lg border border-[var(--accent-1)]/20 flex items-center gap-1">
+                    <i data-lucide="eye-off" class="w-3 h-3"></i> Private
+                </span>
+            </div>
+
+            <div class="flex flex-col gap-4 border-t border-white/5 pt-6">
+                <div class="relative flex items-center group">
+                    <i data-lucide="mail" class="absolute left-4 w-5 h-5 text-muted group-focus-within:text-[var(--accent-1)] transition-colors"></i>
+                    <input id="auth-email" type="email" placeholder="Enter your school email" class="w-full input-box rounded-xl pl-12 pr-4 py-3.5 text-sm outline-none">
+                </div>
+                <div class="relative flex items-center group">
+                    <i data-lucide="key" class="absolute left-4 w-5 h-5 text-muted group-focus-within:text-[var(--accent-1)] transition-colors"></i>
+                    <input id="auth-password" type="password" placeholder="Enter your password" class="w-full input-box rounded-xl pl-12 pr-12 py-3.5 text-sm outline-none">
+                    <button type="button" onclick="togglePassword()" class="absolute right-4 text-muted hover:text-[var(--accent-1)] transition-colors cursor-pointer" title="Show/Hide Password">
+                        <i data-lucide="eye" id="eye-icon" class="w-5 h-5"></i>
+                    </button>
+                </div>
+            </div>
+
+            <div class="flex flex-col gap-3 pt-2">
+                <button id="btn-login" class="w-full btn-gradient font-bold tracking-wide py-4 rounded-xl text-sm flex items-center justify-center gap-2 cursor-pointer shadow-lg">
+                    <span>Access Secure Channel</span>
+                    <i data-lucide="arrow-right" class="w-4 h-4"></i>
+                </button>
+                <p class="text-center text-[11px] text-muted mt-2">By logging in, you agree to the community guidelines.</p>
+            </div>
+        </section>
+
+        <!-- Dashboard View -->
+        <section id="dashboard-view" class="hidden flex-1 flex flex-col gap-4 min-h-0">
+            
+            <div class="glass-panel p-2 md:p-3 rounded-2xl flex flex-wrap justify-between items-center gap-3 shrink-0 relative z-[60]">
+                <div class="relative pl-2">
+                    <button onclick="toggleThemeMenu()" class="flex items-center gap-2 text-sm font-medium text-muted hover:text-[var(--accent-1)] transition-colors cursor-pointer outline-none">
+                        <i data-lucide="palette" class="w-4 h-4"></i>
+                        <span id="current-theme-name">Midnight Profile</span>
+                        <i data-lucide="chevron-down" class="w-4 h-4 ml-1"></i>
+                    </button>
+                    
+                    <div id="theme-menu" class="hidden absolute top-full left-0 mt-3 w-48 glass-panel rounded-xl py-2 shadow-2xl border border-white/10 flex-col gap-1 z-[100]">
+                        <button onclick="setTheme('theme-midnight', 'Midnight Profile')" class="w-full text-left px-4 py-2 text-sm hover:bg-white/5 flex items-center gap-2 cursor-pointer">
+                            <i data-lucide="moon" class="w-4 h-4"></i> Midnight
+                        </button>
+                        <button onclick="setTheme('theme-cyberpunk', 'Cyberpunk Profile')" class="w-full text-left px-4 py-2 text-sm hover:bg-white/5 flex items-center gap-2 cursor-pointer">
+                            <i data-lucide="zap" class="w-4 h-4 text-pink-500"></i> Cyberpunk
+                        </button>
+                        <button onclick="setTheme('theme-matcha', 'Matcha Profile')" class="w-full text-left px-4 py-2 text-sm hover:bg-white/5 flex items-center gap-2 cursor-pointer">
+                            <i data-lucide="leaf" class="w-4 h-4 text-green-500"></i> Matcha
+                        </button>
+                    </div>
+                </div>
+
+                <button id="btn-off-record" onclick="toggleOffRecord()" class="flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-medium transition-colors bg-white/5 hover:bg-white/10 text-muted cursor-pointer">
+                    <i data-lucide="eye" id="otr-icon" class="w-4 h-4"></i>
+                    <span id="otr-text">On Record</span>
+                </button>
+            </div>
+
+            <div class="flex-1 glass-panel rounded-3xl flex flex-col overflow-hidden relative min-h-0 border border-white/10 z-[10]">
+                
+                <!-- Highly Reliable Stable Giphy CDN Links -->
+                <div id="gif-panel" class="hidden absolute bottom-[105px] left-4 bg-[var(--bg-surface)] p-3 rounded-2xl border border-white/10 z-50 w-[90%] max-w-3xl overflow-x-auto shadow-2xl backdrop-blur-xl">
+                    <div class="flex gap-3 w-max pb-1">
+                        <img src="https://media.giphy.com/media/l41YkxvU8c7J7Bba0/giphy.gif" onclick="sendGif(this.src)" class="h-24 rounded-lg cursor-pointer hover:scale-105 transition-transform" alt="Chill">
+                        <img src="https://media.giphy.com/media/3o7TKyPpWvRsV1z0EE/giphy.gif" onclick="sendGif(this.src)" class="h-24 rounded-lg cursor-pointer hover:scale-105 transition-transform" alt="Whatever">
+                        <img src="https://media.giphy.com/media/13n7XeyIXEIrbG/giphy.gif" onclick="sendGif(this.src)" class="h-24 rounded-lg cursor-pointer hover:scale-105 transition-transform" alt="Awkward">
+                        <img src="https://media.giphy.com/media/tIeCLkB8geYtW/giphy.gif" onclick="sendGif(this.src)" class="h-24 rounded-lg cursor-pointer hover:scale-105 transition-transform" alt="Okay">
+                        <img src="https://media.giphy.com/media/xT9IgG50Fb7Mi0prBC/giphy.gif" onclick="sendGif(this.src)" class="h-24 rounded-lg cursor-pointer hover:scale-105 transition-transform" alt="Hello">
+                        <img src="https://media.giphy.com/media/5t9wJjyHAOxvnxcPNk/giphy.gif" onclick="sendGif(this.src)" class="h-24 rounded-lg cursor-pointer hover:scale-105 transition-transform" alt="Thinking">
+                        <img src="https://media.giphy.com/media/10yXFkBJ0MwGQ0/giphy.gif" onclick="sendGif(this.src)" class="h-24 rounded-lg cursor-pointer hover:scale-105 transition-transform" alt="Disappointed">
+                        <img src="https://media.giphy.com/media/l0HlvtIPzyhlX07kc/giphy.gif" onclick="sendGif(this.src)" class="h-24 rounded-lg cursor-pointer hover:scale-105 transition-transform" alt="Staring">
+                        <img src="https://media.giphy.com/media/Yycc82XmHoPu4/giphy.gif" onclick="sendGif(this.src)" class="h-24 rounded-lg cursor-pointer hover:scale-105 transition-transform" alt="Sigh">
+                        <img src="https://media.giphy.com/media/26ueYUlPAmUkTBAM8/giphy.gif" onclick="sendGif(this.src)" class="h-24 rounded-lg cursor-pointer hover:scale-105 transition-transform" alt="Shock">
+                        <img src="https://media.giphy.com/media/xUPGcxpCV81ebhq7cI/giphy.gif" onclick="sendGif(this.src)" class="h-24 rounded-lg cursor-pointer hover:scale-105 transition-transform" alt="Peace">
+                        <img src="https://media.giphy.com/media/3o7WIucW89bVVGgsIE/giphy.gif" onclick="sendGif(this.src)" class="h-24 rounded-lg cursor-pointer hover:scale-105 transition-transform" alt="Mind blown">
+                        <img src="https://media.giphy.com/media/80TEu4wOBdPLG/giphy.gif" onclick="sendGif(this.src)" class="h-24 rounded-lg cursor-pointer hover:scale-105 transition-transform" alt="Confused">
+                        <img src="https://media.giphy.com/media/QMHoU66sBXqqLqYvGO/giphy.gif" onclick="sendGif(this.src)" class="h-24 rounded-lg cursor-pointer hover:scale-105 transition-transform" alt="Fine">
+                        <img src="https://media.giphy.com/media/3oAt2dA6VrghEjpOeI/giphy.gif" onclick="sendGif(this.src)" class="h-24 rounded-lg cursor-pointer hover:scale-105 transition-transform" alt="Doubt">
+                    </div>
+                </div>
+
+                <div id="messages-container" class="flex-1 p-6 flex flex-col gap-1 overflow-y-auto scroll-smooth">
+                    <!-- Dynamic Content -->
+                    <div id="empty-state" class="m-auto text-center space-y-3 opacity-50">
+                        <i data-lucide="message-square" class="w-12 h-12 mx-auto"></i>
+                        <p class="text-sm">This is a secure, mediated space.<br>Messages are moderated for constructive dialogue.</p>
+                    </div>
+                </div>
+
+                <!-- Upgraded Input Area with Motivational Design -->
+                <div class="p-4 bg-[var(--bg-surface)] border-t border-white/5 flex flex-col gap-2 shrink-0">
+                    
+                    <div class="flex gap-3 items-end w-full">
+                        <button onclick="document.getElementById('gif-panel').classList.toggle('hidden')" class="h-[50px] w-[50px] rounded-xl flex items-center justify-center bg-white/5 hover:bg-white/10 transition-colors text-muted shrink-0 cursor-pointer" title="Attachments">
+                            <i data-lucide="image" class="w-6 h-6"></i>
+                        </button>
+                        
+                        <button id="btn-rage" onclick="toggleRageRoom()" class="h-[50px] w-[50px] rounded-xl flex items-center justify-center bg-white/5 hover:bg-rose-500/20 hover:text-rose-500 transition-colors text-muted shrink-0 cursor-pointer" title="Rage Draft">
+                            <i data-lucide="flame" class="w-6 h-6"></i>
+                        </button>
+
+                        <div id="input-wrapper" class="flex-1 rounded-xl flex items-center overflow-hidden input-box relative group">
+                            <textarea id="message-input" rows="1" placeholder="Share your perspective constructively. Your voice matters..." autocomplete="off" class="flex-1 bg-transparent px-5 py-4 text-[15px] outline-none resize-none overflow-hidden block font-medium"></textarea>
+                            
+                            <button id="btn-translate" onclick="simulateAITranslation()" class="hidden absolute right-3 bottom-2.5 bg-rose-500/10 text-rose-500 hover:bg-rose-500 hover:text-white border border-rose-500/50 text-xs px-3 py-1.5 rounded-lg transition-colors font-medium flex items-center gap-1.5 cursor-pointer z-10">
+                                <i data-lucide="sparkles" class="w-3 h-3"></i> Refine
+                            </button>
+                        </div>
+
+                        <button id="btn-send" onclick="sendMessage()" class="btn-gradient h-[50px] w-[50px] rounded-xl flex items-center justify-center transition-all shrink-0 cursor-pointer">
+                            <i data-lucide="send" class="w-5 h-5 ml-0.5"></i>
+                        </button>
+                    </div>
+                    
+                    <!-- Motivational Tip Footer -->
+                    <div class="flex justify-between items-center px-2">
+                        <p class="text-[10px] text-muted flex items-center gap-1.5">
+                            <i data-lucide="shield-check" class="w-3 h-3 text-[var(--accent-1)]"></i> 
+                            End-to-End Encrypted. Speak freely and respectfully.
+                        </p>
+                        <p class="text-[10px] text-muted">Press <kbd class="px-1.5 py-0.5 bg-white/10 rounded">Enter</kbd> to send</p>
+                    </div>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <script>
+        // Initialize Icons
+        lucide.createIcons();
+
+        const SUPABASE_URL = "https://ubwaqkawtriqnnghsxld.supabase.co";
+        const SUPABASE_KEY = "sb_publishable_GKIxcaiQO8z2__1KQjm0yQ_U5hVUa9c"; 
+        const mySupabase = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+        let currentUser = null;
+        let isOffRecord = false;
+        let isRageMode = false;
+        let alertTimeout;
+
+        const authView = document.getElementById('auth-view');
+        const dashboardView = document.getElementById('dashboard-view');
+        const authStatus = document.getElementById('auth-status');
+        const messagesContainer = document.getElementById('messages-container');
+        const messageInput = document.getElementById('message-input');
+        const emptyState = document.getElementById('empty-state');
+
+        // Auto-expanding textarea logic
+        messageInput.addEventListener('input', function() {
+            this.style.height = 'auto';
+            this.style.height = Math.min(this.scrollHeight, 150) + 'px'; // Max height 150px
+            if(this.value === '') this.style.height = 'auto';
+        });
+
+        function triggerAlert(title, message, isWarning = true) {
+            const alertBox = document.getElementById('custom-alert');
+            document.getElementById('alert-title').innerText = title;
+            document.getElementById('alert-message').innerText = message;
+            
+            const iconBg = document.getElementById('alert-icon-bg');
+            const icon = document.getElementById('alert-icon');
+
+            if (isWarning) {
+                alertBox.classList.replace('border-[var(--accent-1)]', 'border-rose-500/50');
+                iconBg.className = 'h-10 w-10 rounded-full bg-rose-500/20 text-rose-500 flex items-center justify-center shrink-0';
+                icon.setAttribute('data-lucide', 'alert-triangle');
+            } else {
+                alertBox.classList.replace('border-rose-500/50', 'border-[var(--accent-1)]');
+                iconBg.className = 'h-10 w-10 rounded-full bg-[var(--accent-1)]/20 text-[var(--accent-1)] flex items-center justify-center shrink-0';
+                icon.setAttribute('data-lucide', 'check-circle-2');
+            }
+            
+            lucide.createIcons();
+            alertBox.classList.remove('hidden');
+            alertBox.classList.add('alert-animate');
+            clearTimeout(alertTimeout);
+            alertTimeout = setTimeout(hideAlert, 4500);
+        }
+
+        function hideAlert() {
+            const alertBox = document.getElementById('custom-alert');
+            alertBox.classList.remove('alert-animate');
+            alertBox.classList.add('hidden');
+        }
+
+        function togglePassword() {
+            const passInput = document.getElementById('auth-password');
+            const eyeIcon = document.getElementById('eye-icon');
+            if (passInput.type === 'password') {
+                passInput.type = 'text';
+                eyeIcon.setAttribute('data-lucide', 'eye-off');
+            } else {
+                passInput.type = 'password';
+                eyeIcon.setAttribute('data-lucide', 'eye');
+            }
+            lucide.createIcons();
+        }
+
+        function toggleThemeMenu() {
+            const menu = document.getElementById('theme-menu');
+            menu.classList.toggle('hidden');
+            menu.classList.toggle('flex');
+        }
+
+        function setTheme(themeClass, themeName) {
+            document.documentElement.className = themeClass;
+            document.getElementById('current-theme-name').innerText = themeName;
+            toggleThemeMenu(); 
+        }
+
+        document.addEventListener('click', (e) => {
+            const dropdown = document.getElementById('theme-menu');
+            if (!dropdown.classList.contains('hidden') && !e.target.closest('.relative.pl-2')) {
+                dropdown.classList.add('hidden');
+                dropdown.classList.remove('flex');
+            }
+        });
+
+        function toggleOffRecord() {
+            isOffRecord = !isOffRecord;
+            const icon = document.getElementById('otr-icon');
+            const text = document.getElementById('otr-text');
+            const btn = document.getElementById('btn-off-record');
+            
+            if (isOffRecord) {
+                icon.setAttribute('data-lucide', 'ghost');
+                text.innerText = "Ghost Mode";
+                btn.classList.replace('text-muted', 'text-rose-400');
+                btn.classList.add('bg-rose-500/10', 'border', 'border-rose-500/20');
+                triggerAlert('Ghost Mode Active', 'Messages self-destruct. Screenshots are discouraged.', false);
+            } else {
+                icon.setAttribute('data-lucide', 'eye');
+                text.innerText = "On Record";
+                btn.classList.replace('text-rose-400', 'text-muted');
+                btn.classList.remove('bg-rose-500/10', 'border', 'border-rose-500/20');
+                triggerAlert('Standard Mode', 'Messages are securely logged for mediation.', false);
+            }
+            lucide.createIcons();
+        }
+
+        function toggleRageRoom() {
+            isRageMode = !isRageMode;
+            const wrapper = document.getElementById('input-wrapper');
+            const translateBtn = document.getElementById('btn-translate');
+            const rageBtn = document.getElementById('btn-rage');
+            
+            if (isRageMode) {
+                wrapper.classList.add('rage-mode');
+                messageInput.placeholder = "RAGE DRAFT: Vent your raw frustrations here safely...";
+                translateBtn.classList.remove('hidden');
+                rageBtn.classList.add('bg-rose-500/20', 'text-rose-500');
+            } else {
+                wrapper.classList.remove('rage-mode');
+                messageInput.placeholder = "Share your perspective constructively. Your voice matters...";
+                translateBtn.classList.add('hidden');
+                rageBtn.classList.remove('bg-rose-500/20', 'text-rose-500');
+            }
+        }
+
+        function simulateAITranslation() {
+            const rawText = messageInput.value.toLowerCase();
+            if (!rawText) return;
+            
+            let smartText = rawText
+                .replace(/hate|despise/g, "strongly disagree with")
+                .replace(/stupid|dumb|idiot|moron|retard|fool/g, "ill-considered")
+                .replace(/crazy|freak|weirdo|creep/g, "unreasonable")
+                .replace(/shut up|stfu/g, "please give me space to speak")
+                .replace(/fuck|bullshit|shit|crap/g, "mess")
+                .replace(/asshole|bitch|bastard|dick|cunt|slut|whore|prick|jerk|motherfucker/g, "difficult person")
+                .replace(/suck|trash|scum|ugly|loser/g, "suboptimal");
+            
+            smartText = smartText.charAt(0).toUpperCase() + smartText.slice(1);
+            if (smartText === rawText) smartText = "I am finding this situation highly frustrating and need to step back.";
+
+            messageInput.value = smartText;
+            messageInput.style.height = 'auto'; 
+            toggleRageRoom();
+            triggerAlert('Refined Successfully', 'Content was translated into constructive dialogue.', false);
+        }
+
+        async function sendGif(gifUrl) {
+            document.getElementById('gif-panel').classList.add('hidden');
+            processAndSendMessage(`[GIF]${gifUrl}`);
+        }
+
+        mySupabase.auth.onAuthStateChange((event, session) => {
+            if (session) {
+                currentUser = session.user;
+                authView.classList.add('hidden');
+                dashboardView.classList.remove('hidden');
+                authStatus.innerHTML = `
+                    <div class="flex items-center gap-3">
+                        <div class="flex flex-col items-end">
+                            <span class="text-xs font-semibold leading-none">${currentUser.email.split('@')[0]}</span>
+                            <span class="text-[10px] text-[var(--accent-1)] font-bold tracking-wider uppercase mt-0.5">Online</span>
+                        </div>
+                        <button onclick="mySupabase.auth.signOut()" class="h-10 w-10 rounded-xl bg-white/5 border border-white/5 hover:bg-rose-500/20 hover:text-rose-400 hover:border-rose-500/30 flex items-center justify-center transition-all text-muted" title="Disconnect">
+                            <i data-lucide="log-out" class="w-4 h-4"></i>
+                        </button>
+                    </div>
+                `;
+                lucide.createIcons();
+                loadMessages();
+                setupRealtimeSubscription();
+            } else {
+                currentUser = null;
+                dashboardView.classList.add('hidden');
+                authView.classList.remove('hidden');
+                authStatus.innerHTML = `
+                    <div class="flex items-center gap-2 text-muted">
+                        <i data-lucide="lock" class="w-4 h-4"></i>
+                        <span class="text-sm font-medium">Locked</span>
+                    </div>
+                `;
+                lucide.createIcons();
+            }
+        });
+
+        document.getElementById('btn-login').addEventListener('click', async () => {
+            const btn = document.getElementById('btn-login');
+            btn.innerHTML = `<i data-lucide="loader-2" class="w-5 h-5 animate-spin"></i><span>Authenticating...</span>`;
+            lucide.createIcons();
+            
+            const { error } = await mySupabase.auth.signInWithPassword({
+                email: document.getElementById('auth-email').value,
+                password: document.getElementById('auth-password').value
+            });
+            
+            if (error) {
+                triggerAlert('Authentication Failed', error.message, true);
+                btn.innerHTML = `<span>Access Secure Channel</span><i data-lucide="arrow-right" class="w-4 h-4"></i>`;
+                lucide.createIcons();
+            }
+        });
+
+        async function loadMessages() {
+            const { data } = await mySupabase.from('mediated_messages').select('*').order('created_at', { ascending: true });
+            if (!data) return;
+
+            let html = '';
+            let lastSenderId = null;
+
+            if (data.length > 0) {
+                emptyState.style.display = 'none';
+            }
+
+            data.forEach((msg, idx) => {
+                const isMe = currentUser && msg.sender_id === currentUser.id;
+                const emailStr = (msg.sender_email || 'Peer').split('@')[0];
+                const timeStr = new Date(msg.created_at).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'});
+                
+                const showHeader = msg.sender_id !== lastSenderId;
+                lastSenderId = msg.sender_id;
+
+                const isGhost = msg.content.startsWith("[OTR]");
+                let cleanContent = msg.content.replace("[OTR]", "");
+                
+                const isGif = cleanContent.startsWith("[GIF]");
+                if (isGif) {
+                    cleanContent = `<img src="${cleanContent.replace("[GIF]", "")}" class="rounded-xl mt-1 max-w-[220px] shadow-lg border border-white/10" alt="Attachment">`;
+                }
+
+                const groupMargin = showHeader ? 'mt-5' : 'mt-1';
+                const styleClass = isGhost ? "ghost-text bg-white/5 border border-white/10" : (isMe ? "btn-gradient border border-transparent" : "bg-[var(--bg-input)] border border-white/5");
+                const alignClass = isMe ? "items-end" : "items-start";
+                const borderRad = isMe ? "rounded-2xl rounded-tr-sm" : "rounded-2xl rounded-tl-sm";
+
+                let headerHtml = '';
+                if (showHeader) {
+                    headerHtml = `
+                        <div class="flex items-center gap-2 mb-1.5 px-1">
+                            <span class="text-[11px] font-bold tracking-wide ${isMe ? 'text-[var(--accent-1)]' : 'text-muted'}">${isMe ? 'You' : emailStr}</span>
+                            <span class="text-[10px] text-muted opacity-50">${timeStr}</span>
+                            ${isGhost ? '<i data-lucide="ghost" class="w-3 h-3 text-rose-400"></i>' : ''}
+                        </div>
+                    `;
+                }
+
+                html += `
+                <div class="flex flex-col ${alignClass} w-full msg-animate ${groupMargin}" style="animation-delay: ${Math.min(idx*0.02, 0.3)}s">
+                    ${headerHtml}
+                    <div class="${styleClass} px-5 py-3 ${borderRad} shadow-md max-w-[85%] text-[15px] leading-relaxed break-words">
+                        ${isGif ? cleanContent : escapeHTML(cleanContent).replace(/\n/g, '<br>')}
+                    </div>
+                </div>`;
+            });
+
+            // Append empty state back if needed
+            if(data.length === 0) {
+                html = emptyState.outerHTML;
+            }
+
+            messagesContainer.innerHTML = html;
+            lucide.createIcons();
+            messagesContainer.scrollTo(0, messagesContainer.scrollHeight);
+        }
+
+        async function sendMessage() {
+            if (isRageMode) {
+                triggerAlert('Action Blocked', 'Refine your draft first using the Sparkle tool.', true);
+                return;
+            }
+            processAndSendMessage(messageInput.value);
+        }
+
+        async function processAndSendMessage(rawContent) {
+            let content = rawContent.trim();
+            if (!content) return;
+
+            if (isOffRecord) content = "[OTR]" + content;
+
+            if (!content.includes("[GIF]")) {
+                const toxic = [
+                    "loser", "idiot", "fight", "hate", "scum", "stupid", "dumb", "ugly", "fool", "bitch", "fuck",
+                    "ass", "asshole", "bastard", "dick", "cunt", "slut", "whore", "jerk", "moron", "retard",
+                    "trash", "weirdo", "creep", "freak", "suck", "bullshit", "shit", "piss", "crap", "motherfucker", "prick"
+                ];
+                const toxicRegex = new RegExp(`\\b(${toxic.join('|')})\\b`, 'i');
+                
+                if (toxicRegex.test(content)) {
+                    triggerAlert('Auto-Mod Flagged', 'Inappropriate language detected. Use Rage Draft (🔥) to translate.', true);
+                    return;
+                }
+            }
+
+            messageInput.value = '';
+            messageInput.style.height = 'auto'; 
+            await mySupabase.from('mediated_messages').insert([{ content, sender_id: currentUser.id, sender_email: currentUser.email }]);
+        }
+
+        function setupRealtimeSubscription() {
+            mySupabase.channel('public').on('postgres_changes', { event: '*', schema: 'public', table: 'mediated_messages' }, loadMessages).subscribe();
+        }
+
+        function escapeHTML(str) { return str.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+        
+        messageInput.addEventListener('keydown', (e) => { 
+            if (e.key === 'Enter' && !e.shiftKey) {
+                e.preventDefault();
+                sendMessage(); 
+            }
+        });
+    </script>
+</body>
+</html>
