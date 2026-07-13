@@ -1,7 +1,7 @@
 name: Emergency Deploy to Here Now
 
 on:
-  workflow_dispatch: # Allows you to trigger the host action with one click
+  workflow_dispatch:
 
 jobs:
   deploy:
@@ -12,12 +12,12 @@ jobs:
 
       - name: Create Index File
         run: |
-          # Copying your UnitySpace code safely into the root folder
           cat << 'EOF' > index.html
           <!DOCTYPE html>
           <html lang="en">
           <head>
               <meta charset="UTF-8">
+              <meta name="viewport" content="width=device-width, initial-scale=1.0">
               <title>UnitySpace | Professional Mediation</title>
               <script src="https://cdn.tailwindcss.com"></script>
           </head>
@@ -30,13 +30,38 @@ jobs:
           </html>
           EOF
 
-      - name: Run Here Now Deploy
+      - name: Deploy via Direct API
         run: |
-          # 1. Pull down the official here.now environment setup
-          curl -fsSL https://here.now/install.sh | bash
-          
-          # 2. Add the freshly built binary tool to the system execution path
-          export PATH="$HOME/.local/bin:$PATH"
-          
-          # 3. Publish the root folder straight to the web
-          here-now publish .
+          node -e '
+          (async () => {
+            const fs = require("fs");
+            const html = fs.readFileSync("index.html", "utf8");
+            const slug = "supple-dahlia-5apr";
+            
+            console.log("Connecting directly to here.now API...");
+            try {
+              const createRes = await fetch("https://here.now/api/v1/publishes", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ slug, files: [{ path: "index.html", contentType: "text/html" }] })
+              });
+              const session = await createRes.json();
+              if (!session.files?.[0]) throw new Error(JSON.stringify(session));
+              
+              console.log("Uploading index.html payload...");
+              await fetch(session.files[0].uploadUrl, {
+                method: "PUT",
+                headers: { "Content-Type": "text/html" },
+                body: html
+              });
+              
+              console.log("Finalizing live site deployment...");
+              await fetch(`https://here.now/api/v1/publishes/${session.id}/finalize`, { method: "POST" });
+              
+              console.log(`\n\n✅ SUCCESS! Your site is live at: https://${slug}.here.now/\n\n`);
+            } catch (err) {
+              console.error("Deployment failed:", err);
+              process.exit(1);
+            }
+          })();
+          '
