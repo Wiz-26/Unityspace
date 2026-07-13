@@ -10,12 +10,25 @@ jobs:
       - name: Checkout Code
         uses: actions/checkout@v4
 
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: '20'
-
-      - name: Deploy to Here Now
+      - name: Build and Deploy via HTTP API
         run: |
-          # Use npx to download and run the tool instantly without path configuration
-          npx here-now-cli publish . --anonymous
+          # 1. Calculate the exact file size for the manifest
+          SIZE=$(stat -c%s index.html)
+          
+          echo "Step 1: Creating direct publish session..."
+          RESPONSE=$(curl -sS -X POST https://here.now/api/v1/publish \
+            -H "Content-Type: application/json" \
+            -d "{\"files\": [{\"path\": \"index.html\", \"size\": $SIZE, \"contentType\": \"text/html\"}]}")
+          
+          # Extract the fields returned by the server
+          SLUG=$(echo "$RESPONSE" | jq -r '.slug')
+          UPLOAD_URL=$(echo "$RESPONSE" | jq -r '.files[0].uploadUrl')
+          SITE_URL=$(echo "$RESPONSE" | jq -r '.siteUrl')
+          
+          echo "Step 2: Uploading payload to cloud storage..."
+          curl -sS -X PUT -H "Content-Type: text/html" --data-binary @index.html "$UPLOAD_URL"
+          
+          echo "Step 3: Finalizing web deployment..."
+          curl -sS -X POST "https://here.now/api/v1/publish/$SLUG/finalize"
+          
+          echo -e "\n\n✅ SUCCESS! Your site is live at: $SITE_URL\n\n"
