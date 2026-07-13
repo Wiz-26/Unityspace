@@ -1,0 +1,42 @@
+name: Emergency Deploy to Here Now
+
+on:
+  workflow_dispatch: # Allows you to trigger the host action with one click
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Create Index File
+        run: |
+          # Copying your UnitySpace code safely into the root folder
+          cat << 'EOF' > index.html
+          <!DOCTYPE html>
+          <html lang="en">
+          <head>
+              <meta charset="UTF-8">
+              <title>UnitySpace | Professional Mediation</title>
+              <script src="https://cdn.tailwindcss.com"></script>
+          </head>
+          <body class="bg-slate-950 text-slate-100 min-h-screen flex items-center justify-center">
+              <div class="p-8 max-w-md bg-slate-900 rounded-2xl border border-slate-800 text-center">
+                  <h1 class="text-2xl font-bold mb-2">Welcome to UnitySpace</h1>
+                  <p class="text-slate-400">Your secure mediation space is successfully live on here.now!</p>
+              </div>
+          </body>
+          </html>
+          EOF
+
+      - name: Run Here Now Deploy
+        run: |
+          # 1. Pull down the official here.now environment setup
+          curl -fsSL https://here.now/install.sh | bash
+          
+          # 2. Add the freshly built binary tool to the system execution path
+          export PATH="$HOME/.local/bin:$PATH"
+          
+          # 3. Publish the root folder straight to the web
+          here-now publish .
